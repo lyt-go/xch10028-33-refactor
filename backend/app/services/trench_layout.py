@@ -2,6 +2,7 @@
 from __future__ import annotations
 from typing import Any
 from app.services.base import BaseModuleService
+from app.services.archive_manifest import trench_media_collector
 from app.store import store
 
 
@@ -40,10 +41,10 @@ class TrenchLayoutService(BaseModuleService):
                     if str(r.get("所属探方", "")) == trench_code]
         samples = [r for r in store.rows("soil_sample_tag")
                    if any(str(r.get("取样层位", "")) == s.get("层位编号", "") for s in strata)]
-        photos = [r for r in store.rows("photography_log")
-                  if any(str(r.get("拍摄对象", "")) == f.get("遗迹编号", "") for f in features)]
-        drawings = [r for r in store.rows("drawing_archive")
-                    if any(str(r.get("绘图对象", "")) == f.get("遗迹编号", "") for f in features)]
+        # 照片/图件匹配与遗迹媒体概览共用同一套归档清册装配口径。
+        media = trench_media_collector(trench_code)
+        photos = media["photos"]
+        drawings = media["drawings"]
         return {
             "ok": True, "trench": entry,
             "strata": len(strata), "features": len(features),

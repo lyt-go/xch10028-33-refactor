@@ -69,6 +69,37 @@ npm run dev
 | 合作团队 | `cooperation_team` | 团队档案 | 团队名称、所属机构、参与人员 |
 | 公众传播 | `public_outreach` | 传播资料 | 资料名称、传播主题、目标受众 |
 
+## 归档图件清册与完挖归档（FEAT-3326）
+
+遗迹媒体概览与探方概览中重复的“按遗迹编号匹配照片/图件”逻辑已收敛到
+`backend/app/services/archive_manifest.py` 的共用清册装配：
+
+- 匹配口径不变：`摄影记录.拍摄对象 == 遗迹编号`、`绘图档案.绘图对象 == 遗迹编号`；
+  遗迹详情投影（`/api/feature-media/{id}`）、探方计数（`/api/trench-overview/{id}`）
+  与各模块 CSV 导出表头/原字段保持不变（回归测试见 `backend/tests/test_feat_3326_archive.py`）。
+- 清册以图件**原编号**（`绘图编号`，兼容 `原编号`）为归档对象身份与去重覆盖键，
+  同一探方下不同遗迹、不同原编号的图件逐件区分；每件带 `review_state`
+  （`approved` 已审核/核准、`pending` 须补核、`rejected` 退回）。
+
+接口：
+
+| 方法与路径 | 说明 |
+| --- | --- |
+| `GET /api/archive-manifest/trench/{trench_id}` | 探方当前实时归档图件清册（含 `drawings`/`approved_drawings`/`pending_verification`/`checklist`/`complete`） |
+| `GET /api/archive-manifest/feature/{feature_id}` | 单个遗迹自己的归档范围清册 |
+| `GET /api/archive-manifest?trench_id=` / `&feature_code=` | 同上的查询参数形式（另有 `archive_manifest` 下划线别名） |
+| `POST /api/archive-completions` | 提交完挖归档，体含 `completion_no`（完挖号，兼容中文键 `完挖号`）与 `trench_id`/`trench_code` 或 `feature_id`/`feature_code` |
+| `POST /api/trench-layout/{trench_id}/archive-completion` | 探方维度提交（完挖号在请求体） |
+| `GET /api/archive-completions/{completion_no}` | 取回第一次的归档回执与封存清册快照 |
+| `GET /api/trench-layout/{trench_id}/archive-completion?completion_no=` | 按完挖号取回执，缺省取该探方最近一次 |
+
+幂等规则：完挖号是幂等键。首次提交按当时清册生成快照与回执（含
+`manifest_hash`、采用原编号清单、已审核/须补核分组）并持久化到
+`archive_completions` 表；回包中断后用原完挖号重试返回同一份回执与快照
+（响应 `replayed: true`），期间补报的图不会进入首次清册、不会另造验收；
+同一完挖号用于不同归档范围会返回 `ok: false` 冲突。提交前补入的核准图件
+会进入当次快照，封存清册与提交前实时所见逐件一致。
+
 ## 约定
 
 - 全部模块共享`frontend/src/views/WorkbenchView.vue|tsx`和一套资源路由。

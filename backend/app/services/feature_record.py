@@ -2,6 +2,10 @@
 from __future__ import annotations
 from typing import Any
 from app.services.base import BaseModuleService
+from app.services.archive_manifest import (
+    drawings_of_feature,
+    photos_of_feature,
+)
 from app.store import store
 
 
@@ -23,15 +27,17 @@ class FeatureRecordService(BaseModuleService):
     ]
 
     def feature_media_overview(self, feature_id: int) -> dict[str, Any]:
-        """遗迹媒体档案概览：关联摄影和绘图。"""
+        """遗迹媒体档案概览：关联摄影和绘图。
+
+        匹配口径已收敛到共用归档清册装配模块
+        （``app.services.archive_manifest``），投影字段与计数保持原样。
+        """
         entry = store.find(self.MODULE, feature_id)
         if entry is None:
             return {"ok": False, "message": f"遗迹 {feature_id} 不存在"}
         feat_code = entry.get("遗迹编号", "")
-        photos = [r for r in store.rows("photography_log")
-                  if str(r.get("拍摄对象", "")) == feat_code]
-        drawings = [r for r in store.rows("drawing_archive")
-                    if str(r.get("绘图对象", "")) == feat_code]
+        photos = photos_of_feature(feat_code)
+        drawings = drawings_of_feature(feat_code)
         return {
             "ok": True, "feature": entry,
             "photos": [{"id": p["id"], "type": p.get("拍摄类型"), "angle": p.get("拍摄角度"),
